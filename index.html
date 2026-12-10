@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>State Space Lab</title>
+<meta name="claude:search" content="An interactive state space lab for GATE control systems. Students move sliders and edit matrices to see mass-spring-damper and RLC state models, canonical forms, transfer function derivation, phase portraits with the matrix exponential, forced response, controllability and observability, with practice questions and a formula sheet. A clean white page with metro-map line colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clear lab-bench teaching tool, exam-focused, no fluff
+   IDEA: a metro line — each state space topic is one station on the GATE route
+   PICTURE: live simulations (moving mass, phase portraits, matrices) are the pictures
+   COLOUR+TYPE: white, metro red/blue/amber/green as signal colours; Figtree 800 + 400
+   LAYOUT: sticky station bar, one full-width band per topic, controls left / figure right, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#e9edf2);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e6ea,#262c36);--card:light-dark(#f6f7f9,#161b22);--r:#e6261f;--b:#0a5cff;--a:#ffb400;--g:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;text-wrap:balance;margin:0 0 .4em}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:18px}
+p{max-width:70ch}.mute{color:var(--mute)}.band{padding:clamp(28px,4vw,56px) max(5vw,16px);border-top:1px solid var(--line)}
+.fig{position:relative;min-height:320px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+html{scroll-padding-top:72px}@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{padding:clamp(28px,5vw,64px) max(5vw,16px) 20px}.top h1{font-size:clamp(34px,5vw,52px);margin-bottom:.25em}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(5vw,16px);overflow-x:auto}
+.nav .rail{display:flex;gap:0;align-items:center;min-width:max-content;position:relative}
+.nav .rail::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:linear-gradient(90deg,var(--r),var(--b) 35%,var(--a) 65%,var(--g))}
+.nav a{position:relative;display:flex;align-items:center;gap:6px;padding:6px 10px;margin-right:6px;font-weight:600;font-size:14px;color:var(--ink);text-decoration:none;background:var(--bg);border:3px solid var(--ink);border-radius:999px;min-height:40px;white-space:nowrap}
+.nav a:hover,.nav a:focus-visible{background:var(--ink);color:var(--bg);outline:none}
+</style>
+<header class="top">
+<h1>State Space Lab</h1>
+<p class="mute">GATE Control Systems, Section 5. Every plot is computed live in your browser: move a slider or edit a matrix and watch the system respond.</p>
+</header>
+<nav class="nav" aria-label="Sections"><div class="rail">
+<a href="#model">1 Model</a><a href="#rlc">2 RLC</a><a href="#canon">3 Canonical</a><a href="#tf">4 TF &amp; stability</a><a href="#homog">5 e<sup>At</sup></a><a href="#forced">6 Forced</a><a href="#ctrb">7 Ctrb / Obsv</a><a href="#quiz">GATE practice</a><a href="#notes">Notes</a>
+</div></nav>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start;margin-top:18px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:12px;background:var(--card);border-radius:14px;padding:16px}
+label.s{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:15px}
+label.s b{font-variant-numeric:tabular-nums;min-width:3.5em;text-align:right}
+input[type=range]{width:100%;height:32px;accent-color:var(--b)}
+textarea,input[type=text],select{font:16px/1.4 ui-monospace,Menlo,monospace;width:100%;padding:8px 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:44px;resize:vertical}select{font-family:Figtree,system-ui,sans-serif}
+textarea:focus,input:focus-visible,select:focus,button:focus-visible{outline:3px solid var(--b);outline-offset:1px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button.on,button:hover{background:var(--ink);color:var(--bg)}
+.out{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin:12px 0;font-size:15px}
+.mx{display:inline-grid;gap:2px 12px;padding:2px 8px;border-left:2px solid currentColor;border-right:2px solid currentColor;border-radius:4px;font:14px ui-monospace,Menlo,monospace;vertical-align:middle;text-align:right}
+.eq{font:15px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.tag{display:inline-block;font-weight:800;font-size:14px;padding:3px 10px;border-radius:999px;color:#fff}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:6px}.lg i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.small.fig{min-height:220px}.key{border-left:5px solid var(--b);padding:4px 0 4px 12px;margin:14px 0;max-width:70ch}
+</style>
+
+<section class="band" id="model">
+<h2>1. A state is a point that moves</h2>
+<p>Mass-spring-damper: m·ẍ + b·ẋ + k·x = F. Choose x₁ = position and x₂ = velocity, and the second-order ODE becomes two first-order equations, ẋ = Ax + Bu. As the block moves, the same motion is traced by one dot travelling through the x₁–x₂ plane.</p>
+<div class="grid">
+<div class="ctl">
+<label class="s">m <input type="range" id="m_m" min="0.2" max="5" step="0.1" value="1"><b id="m_mv"></b></label>
+<label class="s">k <input type="range" id="m_k" min="0.5" max="20" step="0.5" value="4"><b id="m_kv"></b></label>
+<label class="s">b <input type="range" id="m_b" min="0" max="8" step="0.1" value="0.6"><b id="m_bv"></b></label>
+<label class="s">x₁(0) <input type="range" id="m_x" min="-2" max="2" step="0.1" value="1.5"><b id="m_xv"></b></label>
+<label class="s">F (step) <input type="range" id="m_f" min="-10" max="10" step="0.5" value="0"><b id="m_fv"></b></label>
+<div class="btns"><button id="m_play">Pause</button><button id="m_re">Restart</button></div>
+<div class="out" id="m_out"></div>
+</div>
+<div>
+<div class="fig small"><svg id="m_anim" role="img" aria-label="Animated mass on a spring"></svg></div>
+<div class="two">
+<div><div class="fig small"><svg id="m_ph"></svg></div><div class="lg"><span><i style="background:var(--b)"></i>trajectory in x₁–x₂ plane</span></div></div>
+<div><div class="fig small"><svg id="m_t"></svg></div><div class="lg"><span><i style="background:var(--r)"></i>x₁ position</span><span><i style="background:var(--g)"></i>x₂ velocity</span></div></div>
+</div></div></div>
+</section>
+
+<section class="band" id="rlc">
+<h2>2. State model of a series RLC circuit</h2>
+<p>Pick one state per energy-storing element: capacitor voltage v<sub>C</sub> and inductor current i<sub>L</sub>. KVL and C·dv<sub>C</sub>/dt = i<sub>L</sub> give the matrices directly, for a step input V<sub>in</sub>.</p>
+<div class="grid">
+<div class="ctl">
+<svg viewBox="0 0 300 120" width="100%" aria-label="Series RLC circuit" style="color:var(--ink)"><g fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="30" cy="62" r="16"/><path d="M30 46V20H70l6-8 10 16 10-16 10 16 10-16 6 8h20"/><path d="M158 20c0-14 16-14 16 0 0-14 16-14 16 0 0-14 16-14 16 0H250V50"/><path d="M234 50h32M234 62h32"/><path d="M250 62V104H30V78"/></g><g font-size="13" fill="currentColor" font-family="Figtree"><text x="20" y="66">+−</text><text x="80" y="46">R</text><text x="176" y="40">L</text><text x="272" y="60">C</text><text x="0" y="100">V<tspan font-size="9">in</tspan></text></g></svg>
+<label class="s">R (Ω) <input type="range" id="r_r" min="0" max="10" step="0.1" value="1"><b id="r_rv"></b></label>
+<label class="s">L (H) <input type="range" id="r_l" min="0.1" max="5" step="0.1" value="1"><b id="r_lv"></b></label>
+<label class="s">C (F) <input type="range" id="r_c" min="0.05" max="2" step="0.05" value="0.5"><b id="r_cv"></b></label>
+<label class="s"><span>V<sub>in</sub> (V)</span> <input type="range" id="r_v" min="0" max="10" step="0.5" value="5"><b id="r_vv"></b></label>
+</div>
+<div><div class="out" id="r_out"></div>
+<div class="fig"><svg id="r_t"></svg></div><div class="lg"><span><i style="background:var(--b)"></i>x₁ = v<sub>C</sub> (V)</span><span><i style="background:var(--a)"></i>x₂ = i<sub>L</sub> (A)</span><span><i style="background:var(--mute)"></i>V<sub>in</sub></span></div>
+</div></div>
+</section>
+
+<section class="band" id="canon">
+<h2>3. One transfer function, two realizations</h2>
+<p>Controllable canonical form (CCF) and observable canonical form (OCF) are read straight off the transfer function or its signal flow graph. They are transposes of each other: A<sub>o</sub> = A<sub>c</sub>ᵀ, B<sub>o</sub> = C<sub>c</sub>ᵀ, C<sub>o</sub> = B<sub>c</sub>ᵀ. Their outputs are identical, but their internal states are not.</p>
+<div class="grid">
+<div class="ctl">
+<label>Numerator, highest power first<input type="text" id="c_n" value="1 3"></label>
+<label>Denominator, up to order 3<input type="text" id="c_d" value="1 3 2"></label>
+<div class="btns"><button data-c="1 3|1 3 2">(s+3)/(s²+3s+2)</button><button data-c="10|1 6 11 6">10/(s+1)(s+2)(s+3)</button><button data-c="2 1|1 2 5">underdamped</button></div>
+<p class="mute" style="margin:0;font-size:14px">Nise's phase-variable form lists the same equations with the states in reverse order.</p>
+</div>
+<div><div class="out" id="c_out"></div>
+<div class="two">
+<div><h3>Output y(t), step input</h3><div class="fig small"><svg id="c_y"></svg></div><div class="lg"><span><i style="background:var(--r)"></i>CCF</span><span><i style="background:var(--b)"></i>OCF (dashed)</span></div></div>
+<div><h3>Internal states</h3><div class="fig small"><svg id="c_x"></svg></div><div class="lg"><span><i style="background:var(--r)"></i>CCF states</span><span><i style="background:var(--b)"></i>OCF states</span></div></div>
+</div></div></div>
+</section>
+
+<section class="band" id="tf">
+<h2>4. From state model to transfer function, and stability</h2>
+<p>G(s) = C(sI − A)⁻¹B + D. The denominator is det(sI − A), so the poles are the eigenvalues of A. The system is stable if every eigenvalue has a negative real part.</p>
+<div class="grid">
+<div class="ctl">
+<label>A (rows separated by ;)<textarea id="t_a">0 1; -6 -5</textarea></label>
+<label>B<textarea id="t_b">0; 1</textarea></label>
+<label>C<input type="text" id="t_c" value="1 0"></label>
+<label>D<input type="text" id="t_d" value="0"></label>
+<div class="btns"><button data-t="0 1; -6 -5|0; 1|1 0|0">2nd order</button><button data-t="0 1 0; 0 0 1; -6 -11 -6|0; 0; 1|1 0 0|0">3rd order</button><button data-t="0 1; -4 0|0; 1|1 0|0">marginal</button><button data-t="1 2; 0 -3|0; 1|1 1|0">unstable</button></div>
+</div>
+<div><div class="out" id="t_out"></div>
+<div class="two">
+<div><h3>Poles in the s-plane</h3><div class="fig small"><svg id="t_p"></svg></div></div>
+<div><h3>Unit step response</h3><div class="fig small"><svg id="t_s"></svg></div></div>
+</div></div></div>
+</section>
+
+<section class="band" id="homog">
+<h2>5. Homogeneous solution: x(t) = e<sup>At</sup>x(0)</h2>
+<p>With no input, every initial state is carried along by the state transition matrix Φ(t) = e<sup>At</sup>. Drag the time slider: one matrix moves every dot at once. Tap the plane to add a starting point. Dashed lines are the real eigenvectors.</p>
+<div class="grid">
+<div class="ctl">
+<label class="s">a₁₁ <input type="range" id="h_a" min="-5" max="5" step="0.1" value="0"><b id="h_av"></b></label>
+<label class="s">a₁₂ <input type="range" id="h_b" min="-5" max="5" step="0.1" value="1"><b id="h_bv"></b></label>
+<label class="s">a₂₁ <input type="range" id="h_c" min="-5" max="5" step="0.1" value="-2"><b id="h_cv"></b></label>
+<label class="s">a₂₂ <input type="range" id="h_d" min="-5" max="5" step="0.1" value="-3"><b id="h_dv"></b></label>
+<div class="btns"><button data-h="0 1 -2 -3">stable node</button><button data-h="-0.5 2 -2 -0.5">stable spiral</button><button data-h="1 0 0 -1">saddle</button><button data-h="0 1 -2 0">centre</button><button data-h="0.3 2 -2 0.3">unstable spiral</button></div>
+<label class="s">t <input type="range" id="h_t" min="0" max="5" step="0.01" value="0.5"><b id="h_tv"></b></label>
+<div class="btns"><button id="h_play">Play t</button><button id="h_clr">Reset points</button></div>
+</div>
+<div><div class="out" id="h_out"></div>
+<div class="two">
+<div><div class="fig" style="cursor:crosshair"><svg id="h_ph" aria-label="Phase portrait"></svg></div><div class="lg"><span><i style="background:var(--b)"></i>trajectories</span><span><i style="background:var(--r)"></i>x(t) = Φ(t)x(0)</span></div></div>
+<div><div class="fig"><svg id="h_x"></svg></div><div class="lg"><span><i style="background:var(--r)"></i>x₁(t)</span><span><i style="background:var(--g)"></i>x₂(t)</span><span>for the last point added</span></div></div>
+</div></div></div>
+</section>
+
+<section class="band" id="forced">
+<h2>6. Forced solution: zero-input + zero-state</h2>
+<p>x(t) = e<sup>At</sup>x(0) + ∫₀ᵗ e<sup>A(t−τ)</sup>Bu(τ)dτ. The first term is the zero-input response, from the initial state alone. The second is the zero-state response, from the input alone. The total is always their sum.</p>
+<div class="grid">
+<div class="ctl">
+<label>A<textarea id="f_a">0 1; -2 -3</textarea></label>
+<label>B<textarea id="f_b">0; 1</textarea></label>
+<label>C<input type="text" id="f_c" value="1 0"></label>
+<label>x(0)<input type="text" id="f_x" value="2 0"></label>
+<label>Input u(t)<select id="f_u"><option value="step">step</option><option value="ramp">ramp</option><option value="sin">sin(2t)</option><option value="imp">impulse (approx.)</option></select></label>
+<label class="s">amplitude <input type="range" id="f_k" min="0" max="5" step="0.1" value="1"><b id="f_kv"></b></label>
+</div>
+<div><div class="out" id="f_out"></div>
+<div class="fig"><svg id="f_y"></svg></div>
+<div class="lg"><span><i style="background:var(--a)"></i>zero-input</span><span><i style="background:var(--b)"></i>zero-state</span><span><i style="background:var(--r)"></i>total y(t)</span></div>
+</div></div>
+</section>
+
+<section class="band" id="ctrb">
+<h2>7. Controllability and observability</h2>
+<p>Controllable: rank[B AB … Aⁿ⁻¹B] = n, so the input can reach every state. Observable: rank[C; CA; … CAⁿ⁻¹] = n, so the output reveals every state. A pole-zero cancellation in G(s) means one of the two has failed.</p>
+<div class="grid">
+<div class="ctl">
+<label>A<textarea id="k_a">-1 0; 0 -2</textarea></label>
+<label>B<textarea id="k_b">1; 0</textarea></label>
+<label>C<input type="text" id="k_c" value="1 1"></label>
+<div class="btns"><button data-k="0 1; -2 -3|0; 1|1 0">fully OK</button><button data-k="-1 0; 0 -2|1; 0|1 1">uncontrollable</button><button data-k="-1 0; 0 -2|1; 1|1 0">unobservable</button><button data-k="0 1; -2 -3|0; 1|1 1">cancellation</button></div>
+</div>
+<div><div class="out" id="k_out"></div>
+<div class="two">
+<div><h3>States under a step input, x(0) = 0</h3><div class="fig small"><svg id="k_u"></svg></div><div class="lg" id="k_ul"></div></div>
+<div><h3>Output from two different x(0)</h3><div class="fig small"><svg id="k_o"></svg></div><div class="lg" id="k_ol"></div></div>
+</div></div></div>
+</section>
+
+<style>
+.q{background:var(--card);border-radius:14px;padding:18px;max-width:760px;margin-top:16px}
+.opts{display:grid;gap:8px;margin:12px 0}.opts button{text-align:left;border-radius:12px;font-weight:400}
+.opts button.ok{background:var(--g);border-color:var(--g);color:#fff}.opts button.no{background:var(--r);border-color:var(--r);color:#fff}
+.sol{border-left:5px solid var(--g);padding-left:12px;margin-top:10px}
+</style>
+<section class="band" id="quiz">
+<h2>GATE-style practice</h2>
+<p class="mute">Questions written for this lab in GATE style, with worked solutions. For past papers, see GATE Overflow and ExamSIDE.</p>
+<div class="btns" style="align-items:center"><select id="q_f" style="max-width:260px"></select><span id="q_sc" style="font-weight:800"></span></div>
+<div class="q" id="q_box"></div>
+</section>
+
+<style>
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:16px}
+.notes div{background:var(--card);border-radius:14px;padding:16px;border-top:6px solid var(--c)}
+.notes ul{margin:0;padding-left:1.1em}.notes li{margin:4px 0}
+footer{padding:24px max(5vw,16px);font-size:14px}
+</style>
+<section class="band" id="notes">
+<h2>Formula sheet</h2>
+<div class="notes">
+<div style="--c:var(--r)"><h3>Models</h3><ul><li>ẋ = Ax + Bu, y = Cx + Du</li><li>Number of states = order of the system = number of independent energy-storing elements</li><li>State variables are not unique; any x̄ = Px gives Ā = PAP⁻¹ with the same eigenvalues and G(s)</li><li>For an ODE, choose x₁ = y, x₂ = ẏ, …</li></ul></div>
+<div style="--c:var(--b)"><h3>Transfer function</h3><ul><li>G(s) = C(sI − A)⁻¹B + D</li><li>Characteristic equation: det(sI − A) = 0</li><li>Poles of G(s) ⊆ eigenvalues of A (equal when there is no cancellation)</li><li>Stable ⇔ every Re(λᵢ) &lt; 0</li></ul></div>
+<div style="--c:var(--a)"><h3>Solution</h3><ul><li>Φ(t) = e<sup>At</sup> = ℒ⁻¹[(sI − A)⁻¹]</li><li>Φ(0) = I, Φ̇(t) = AΦ(t), so A = Φ̇(0)</li><li>Φ(t)⁻¹ = Φ(−t), Φ(t₁+t₂) = Φ(t₁)Φ(t₂)</li><li>x(t) = Φ(t)x(0) + ∫₀ᵗ Φ(t−τ)Bu(τ)dτ</li><li>For diagonal A, e<sup>At</sup> = diag(e<sup>λᵢt</sup>)</li></ul></div>
+<div style="--c:var(--g)"><h3>Ctrb / Obsv</h3><ul><li>Q<sub>c</sub> = [B AB … Aⁿ⁻¹B], controllable ⇔ rank n</li><li>Q<sub>o</sub> = [C; CA; …; CAⁿ⁻¹], observable ⇔ rank n</li><li>SISO: rank test ⇔ det ≠ 0</li><li>Diagonal A with distinct λ: a zero row in B ⇒ uncontrollable; a zero column in C ⇒ unobservable</li><li>CCF is always controllable; OCF is always observable</li></ul></div>
+</div>
+</section>
+<footer class="mute">State Space Lab · companion to the Nyquist / Bode and Steady-state error / Root locus labs · References: Nise, <i>Control Systems Engineering</i> 7e, Ch. 3, 4, 6, 12; Ogata, <i>Modern Control Engineering</i> 5e, Ch. 9–10.</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id),probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);const css=v=>{probe.style.color=v.startsWith('--')?`var(${v})`:v;return getComputedStyle(probe).color};
+const fmt=v=>{if(!isFinite(v))return'∞';if(Math.abs(v)<1e-9)return'0';const a=Math.abs(v);let s=a>=100?v.toFixed(1):a>=1?v.toFixed(3):v.toPrecision(3);s=s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s;return s};
+// ---------- linear algebra ----------
+const eye=n=>Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>+(i===j)));
+const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
+const madd=(A,B,b=1)=>A.map((r,i)=>r.map((v,j)=>v+b*B[i][j]));
+const msc=(A,c)=>A.map(r=>r.map(v=>v*c));
+const tr=A=>A.reduce((s,r,i)=>s+r[i],0);
+const T=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const parseM=s=>{const M=s.trim().split(/[;\n]+/).filter(r=>r.trim()).map(r=>r.trim().split(/[\s,]+/).map(Number));if(!M.length||M.some(r=>r.length!==M[0].length||r.some(v=>!isFinite(v))))throw'bad';return M};
+const mat=M=>`<span class="mx" style="grid-template-columns:repeat(${M[0].length},auto)">${M.flat().map(v=>`<span>${fmt(v)}</span>`).join('')}</span>`;
+function fl(A){const n=A.length;let M=eye(n);const p=[1],N=[M];for(let k=1;k<=n;k++){const AM=mm(A,M),c=-tr(AM)/k;p.push(c);M=madd(AM,msc(eye(n),c));if(k<n)N.push(M)}return{p,N}}
+function tfOf(A,B,C,D){const{p,N}=fl(A),n=A.length,num=[D];for(let k=1;k<=n;k++)num.push(mm(mm(C,N[k-1]),B)[0][0]+D*p[k]);return{num,den:p}}
+function roots(p){p=p.slice();while(p.length>1&&Math.abs(p[0])<1e-12)p.shift();const n=p.length-1;if(n<1)return[];const a=p.map(v=>v/p[0]);
+ if(n===1)return[[-a[1],0]];if(n===2){const d=a[1]*a[1]-4*a[2];return d>=0?[[(-a[1]+Math.sqrt(d))/2,0],[(-a[1]-Math.sqrt(d))/2,0]]:[[-a[1]/2,Math.sqrt(-d)/2],[-a[1]/2,-Math.sqrt(-d)/2]]}
+ let z=Array.from({length:n},(_,i)=>[Math.cos(2*Math.PI*i/n+.4)*1.3,Math.sin(2*Math.PI*i/n+.4)*1.3]);const mul=(x,y)=>[x[0]*y[0]-x[1]*y[1],x[0]*y[1]+x[1]*y[0]],div=(x,y)=>{const d=y[0]*y[0]+y[1]*y[1];return[(x[0]*y[0]+x[1]*y[1])/d,(x[1]*y[0]-x[0]*y[1])/d]};
+ for(let it=0;it<400;it++)z=z.map((zi,i)=>{let f=[1,0];for(let k=1;k<=n;k++)f=[mul(f,zi)[0]+a[k],mul(f,zi)[1]];let d=[1,0];z.forEach((zj,j)=>{if(j!==i)d=mul(d,[zi[0]-zj[0],zi[1]-zj[1]])});const q=div(f,d);return[zi[0]-q[0],zi[1]-q[1]]});
+ return z.map(([r,i])=>[Math.abs(r)<1e-9?0:r,Math.abs(i)<1e-7?0:i]).sort((x,y)=>y[0]-x[0]||y[1]-x[1])}
+const cstr=([r,i])=>i===0?fmt(r):`${fmt(r)} ${i<0?'−':'+'} j${fmt(Math.abs(i))}`;
+function expm(A,t){const n=A.length;let X=msc(A,t);const nr=Math.max(...X.map(r=>r.reduce((s,v)=>s+Math.abs(v),0)));const s=Math.max(0,Math.ceil(Math.log2(nr+1e-12))+1);X=msc(X,1/2**s);let E=eye(n),P=eye(n);for(let k=1;k<20;k++){P=msc(mm(P,X),1/k);E=madd(E,P)}for(let i=0;i<s;i++)E=mm(E,E);return E}
+function rank(M){M=M.map(r=>r.slice());const m=M.length,n=M[0].length,tol=1e-9*Math.max(1,...M.flat().map(Math.abs));let r=0;for(let c=0;c<n&&r<m;c++){let p=r;for(let i=r;i<m;i++)if(Math.abs(M[i][c])>Math.abs(M[p][c]))p=i;if(Math.abs(M[p][c])<tol)continue;[M[r],M[p]]=[M[p],M[r]];for(let i=0;i<m;i++)if(i!==r){const f=M[i][c]/M[r][c];for(let j=c;j<n;j++)M[i][j]-=f*M[r][j]}r++}return r}
+function nullv(M){const n=M[0].length;M=M.map(r=>r.slice());const piv=[],tol=1e-9;let r=0;for(let c=0;c<n&&r<M.length;c++){let p=r;for(let i=r;i<M.length;i++)if(Math.abs(M[i][c])>Math.abs(M[p][c]))p=i;if(Math.abs(M[p][c])<tol)continue;[M[r],M[p]]=[M[p],M[r]];const d=M[r][c];M[r]=M[r].map(v=>v/d);for(let i=0;i<M.length;i++)if(i!==r){const f=M[i][c];M[i]=M[i].map((v,j)=>v-f*M[r][j])}piv.push(c);r++}
+ const free=[...Array(n).keys()].find(c=>!piv.includes(c));if(free===undefined)return null;const v=Array(n).fill(0);v[free]=1;piv.forEach((c,i)=>v[c]=-M[i][free]);return v}
+function sim(A,B,x0,u,Tf,dt=.01){const n=A.length,f=(x,t)=>x.map((_,i)=>A[i].reduce((s,a,j)=>s+a*x[j],0)+B[i][0]*u(t));const ts=[0],xs=[x0.slice()];let x=x0.slice();for(let t=0;t<Tf-1e-9;t+=dt){const k1=f(x,t),k2=f(x.map((v,i)=>v+dt/2*k1[i]),t+dt/2),k3=f(x.map((v,i)=>v+dt/2*k2[i]),t+dt/2),k4=f(x.map((v,i)=>v+dt*k3[i]),t+dt);x=x.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));if(x.some(v=>Math.abs(v)>1e6))break;ts.push(t+dt);xs.push(x)}return{ts,xs}}
+const polyS=p=>{const n=p.length-1;let s='';p.forEach((c,i)=>{if(Math.abs(c)<1e-9)return;const e=n-i,a=Math.abs(c),cs=(a===1&&e>0)?'':fmt(a);s+=(s?(c<0?' − ':' + '):(c<0?'−':''))+cs+(e>1?`s<sup>${e}</sup>`:e===1?'s':'')});return s||'0'};
+// ---------- plotting ----------
+function nice(a,b,n=5){const sp=(b-a)||1,st0=sp/n,mg=10**Math.floor(Math.log10(st0)),st=[1,2,5,10].map(m=>m*mg).find(v=>v>=st0);const t=[];for(let v=Math.ceil(a/st)*st;v<=b+1e-9;v+=st)t.push(+v.toFixed(10));return t}
+const figs=[];const ro=new ResizeObserver(es=>es.forEach(e=>e.target._o&&draw(e.target)));
+function plot(svg,o){svg._o=o;if(!figs.includes(svg)){figs.push(svg);ro.observe(svg)}draw(svg)}
+function draw(svg){const o=svg._o,W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const sm=W<420,L=sm?34:46,R=10,Tp=10,Bt=26;
+ let xs=[],ys=[];o.s.forEach(s=>{s.x.forEach((v,i)=>{if(isFinite(v)&&isFinite(s.y[i])){xs.push(v);ys.push(s.y[i])}})});(o.dots||[]).forEach(d=>{xs.push(d.x);ys.push(d.y)});
+ let [x0,x1]=o.xr||[Math.min(...xs),Math.max(...xs)],[y0,y1]=o.yr||[Math.min(...ys,0),Math.max(...ys,0)];if(!isFinite(x0)){x0=-1;x1=1}if(!isFinite(y0)){y0=-1;y1=1}if(x1-x0<1e-9){x0-=1;x1+=1}if(y1-y0<1e-9){y0-=1;y1+=1}
+ if(!o.yr){const p=(y1-y0)*.08;y0-=p;y1+=p}
+ const pw=W-L-R,ph=H-Tp-Bt;if(o.eq){const sx=pw/(x1-x0),sy=ph/(y1-y0),s=Math.min(sx,sy),cx=(x0+x1)/2,cy=(y0+y1)/2;x0=cx-pw/s/2;x1=cx+pw/s/2;y0=cy-ph/s/2;y1=cy+ph/s/2}
+ const X=v=>L+(v-x0)/(x1-x0)*pw,Y=v=>Tp+(y1-v)/(y1-y0)*ph;svg._inv=(px,py)=>[x0+(px-L)/pw*(x1-x0),y1-(py-Tp)/ph*(y1-y0)];
+ const ink=css('--ink'),mu=css('--mute'),ln=css('--line');let h=`<rect x="${L}" y="${Tp}" width="${pw}" height="${ph}" fill="none" stroke="${ln}"/>`;
+ nice(x0,x1,sm?3:6).forEach(v=>{h+=`<line x1="${X(v)}" x2="${X(v)}" y1="${Tp}" y2="${Tp+ph}" stroke="${ln}"/><text x="${X(v)}" y="${H-8}" text-anchor="middle" font-size="12" fill="${mu}">${fmt(v)}</text>`});
+ nice(y0,y1,sm?3:5).forEach(v=>{h+=`<line x1="${L}" x2="${L+pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="${ln}"/><text x="${L-5}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="${mu}">${fmt(v)}</text>`});
+ if(x0<0&&x1>0)h+=`<line x1="${X(0)}" x2="${X(0)}" y1="${Tp}" y2="${Tp+ph}" stroke="${mu}" stroke-width="1"/>`;if(y0<0&&y1>0)h+=`<line x1="${L}" x2="${L+pw}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mu}" stroke-width="1"/>`;
+ h+=`<clipPath id="cp${figs.indexOf(svg)}"><rect x="${L}" y="${Tp}" width="${pw}" height="${ph}"/></clipPath><g clip-path="url(#cp${figs.indexOf(svg)})">`;
+ if(o.shade)h+=`<rect x="${X(o.shade[0])}" y="${Tp}" width="${Math.max(0,X(o.shade[1])-X(o.shade[0]))}" height="${ph}" fill="${css('--g')}" opacity=".1"/>`;
+ (o.rays||[]).forEach(r=>{const k=1e3;h+=`<line x1="${X(-k*r.dx)}" y1="${Y(-k*r.dy)}" x2="${X(k*r.dx)}" y2="${Y(k*r.dy)}" stroke="${css(r.c)}" stroke-dasharray="6 5" stroke-width="1.5"/>`});
+ (o.field||[]).forEach(f=>{h+=`<line x1="${X(f[0])}" y1="${Y(f[1])}" x2="${X(f[0])+f[2]}" y2="${Y(f[1])-f[3]}" stroke="${mu}" stroke-width="1.2" opacity=".55"/><circle cx="${X(f[0])+f[2]}" cy="${Y(f[1])-f[3]}" r="1.6" fill="${mu}" opacity=".7"/>`});
+ o.s.forEach(s=>{let d='',pen=false;s.x.forEach((v,i)=>{const yv=s.y[i];if(!isFinite(v)||!isFinite(yv)){pen=false;return}d+=(pen?'L':'M')+X(v).toFixed(1)+' '+Y(Math.max(-1e5,Math.min(1e5,yv))).toFixed(1);pen=true});h+=`<path d="${d}" fill="none" stroke="${css(s.c)}" stroke-width="${s.w||2.2}" ${s.dash?'stroke-dasharray="7 5"':''} stroke-linejoin="round" opacity="${s.op||1}"/>`});
+ (o.dots||[]).forEach(d=>{h+=d.m==='x'?`<path d="M${X(d.x)-6} ${Y(d.y)-6}l12 12m0-12l-12 12" stroke="${css(d.c)}" stroke-width="3"/>`:`<circle cx="${X(d.x)}" cy="${Y(d.y)}" r="${d.r||5}" fill="${css(d.c)}" stroke="${css('--bg')}" stroke-width="1.5"/>`});
+ h+='</g>';if(o.xl)h+=`<text x="${L+pw-4}" y="${Tp+ph-6}" text-anchor="end" font-size="12" fill="${ink}" font-weight="600">${o.xl}</text>`;if(o.yl)h+=`<text x="${L+6}" y="${Tp+15}" font-size="12" fill="${ink}" font-weight="600">${o.yl}</text>`;svg.innerHTML=h}
+const bindS=(ids,fn)=>ids.forEach(id=>{const el=$(id);el.addEventListener('input',fn);});const val=id=>{const v=+$(id).value;const o=$(id+'v');if(o)o.textContent=fmt(v);return v};
+const col=(xs,i)=>xs.map(x=>x[i]);const pal=['--r','--g','--b','--a'];
+// ---------- 1 mass-spring-damper ----------
+let mT=null,mI=0,mRun=true;
+function mUpd(){const m=val('m_m'),k=val('m_k'),b=val('m_b'),x0=val('m_x'),F=val('m_f');const A=[[0,1],[-k/m,-b/m]],B=[[0],[1/m]];mT=sim(A,B,[x0,0],()=>F,12,.01);mI=0;
+ const ev=roots([1,b/m,k/m]);$('m_out').innerHTML=`<span>A = ${mat(A)}</span><span>B = ${mat(B)}</span><span>λ = ${ev.map(cstr).join(', ')}</span><span class="mute">equilibrium x₁ = F/k = ${fmt(F/k)}</span>`;mDraw()}
+function mDraw(){const xs=mT.xs.slice(0,mI+1),ts=mT.ts.slice(0,mI+1),x=mT.xs[mI];const all=mT.xs;
+ plot($('m_ph'),{s:[{x:col(all,0),y:col(all,1),c:'--line',w:1.5},{x:col(xs,0),y:col(xs,1),c:'--b'}],dots:[{x:x[0],y:x[1],c:'--r',r:6}],xl:'x₁',yl:'x₂'});
+ plot($('m_t'),{s:[{x:ts,y:col(xs,0),c:'--r'},{x:ts,y:col(xs,1),c:'--g'}],xr:[0,12],yr:(()=>{const v=all.flat();const a=Math.min(...v),b=Math.max(...v),p=(b-a)*.08||1;return[a-p,b+p]})(),xl:'t (s)'});
+ const s=$('m_anim'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const mx=Math.max(...col(all,0).map(Math.abs),.5),cx=W*.55,sc=(W*.32)/mx,bx=cx+x[0]*sc,bw=Math.min(90,W*.14),gy=H*.72,ink=css('--ink');
+ let z=`M${W*.06} ${gy-35}`;const n=14,L=bx-bw/2-W*.06-20;for(let i=1;i<=n;i++)z+=`L${W*.06+10+L*i/n} ${gy-35+(i%2?-12:12)}`;z+=`L${bx-bw/2} ${gy-35}`;
+ s.innerHTML=`<rect x="${W*.04}" y="${gy-80}" width="${W*.02}" height="80" fill="${ink}"/><line x1="${W*.04}" x2="${W*.96}" y1="${gy}" y2="${gy}" stroke="${ink}" stroke-width="3"/><path d="${z}" fill="none" stroke="${css('--b')}" stroke-width="3" stroke-linejoin="round"/><line x1="${cx}" x2="${cx}" y1="${gy-90}" y2="${gy+12}" stroke="${css('--mute')}" stroke-dasharray="4 4"/><text x="${cx+4}" y="${gy+24}" font-size="12" fill="${css('--mute')}">x = 0</text><rect x="${bx-bw/2}" y="${gy-70}" width="${bw}" height="70" rx="8" fill="${css('--r')}"/><text x="${bx}" y="${gy-30}" text-anchor="middle" font-weight="800" fill="#fff">m</text><text x="${W*.96}" y="${H*.18}" text-anchor="end" font-size="14" fill="${ink}">t = ${mT.ts[mI].toFixed(2)} s</text>`}
+function mLoop(){if(mRun&&mT){mI=Math.min(mI+2,mT.ts.length-1);if(mI===mT.ts.length-1)mI=0;mDraw()}requestAnimationFrame(mLoop)}
+bindS(['m_m','m_k','m_b','m_x','m_f'],mUpd);$('m_play').onclick=()=>{mRun=!mRun;$('m_play').textContent=mRun?'Pause':'Play'};$('m_re').onclick=()=>{mI=0;mDraw()};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){mRun=false;$('m_play').textContent='Play'}
+mUpd();requestAnimationFrame(mLoop);
+// ---------- 2 RLC ----------
+function rUpd(){const R=val('r_r'),L=val('r_l'),C=val('r_c'),V=val('r_v');const A=[[0,1/C],[-1/L,-R/L]],B=[[0],[1/L]];const wn=1/Math.sqrt(L*C),z=R/2*Math.sqrt(C/L);
+ const kind=z===0?'undamped':z<1?'underdamped':z===1?'critically damped':'overdamped';const ev=roots([1,R/L,1/(L*C)]);const Tf=Math.min(60,Math.max(6,(z<1?10/(Math.max(z,.05)*wn):8*Math.max(R*C,L/R))));
+ const r=sim(A,B,[0,0],()=>V,Tf,Tf/1500);
+ $('r_out').innerHTML=`<span>ẋ = ${mat(A)} x + ${mat(B)} V<sub>in</sub></span><span>λ = ${ev.map(cstr).join(', ')}</span><span>ω<sub>n</sub> = ${fmt(wn)} rad/s, ζ = ${fmt(z)}</span><span class="tag" style="background:var(--${z<1?'a':'g'});color:#111">${kind}</span>`;
+ plot($('r_t'),{s:[{x:[0,Tf],y:[V,V],c:'--mute',dash:1,w:1.5},{x:r.ts,y:col(r.xs,0),c:'--b'},{x:r.ts,y:col(r.xs,1),c:'--a'}],xr:[0,Tf],xl:'t (s)'})}
+bindS(['r_r','r_l','r_c','r_v'],rUpd);rUpd();
+// ---------- 3 canonical forms ----------
+function cUpd(){try{let num=$('c_n').value.trim().split(/[\s,]+/).map(Number),den=$('c_d').value.trim().split(/[\s,]+/).map(Number);if([...num,...den].some(v=>!isFinite(v))||!den[0])throw'';
+ const n=den.length-1;if(n<1||n>3||num.length>n+1)throw'';den=den.map(v=>v/den[0]);num=num.map(v=>v/(+$('c_d').value.trim().split(/[\s,]+/)[0]));while(num.length<n+1)num.unshift(0);
+ const a=den.slice(1),b=num,Ac=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i<n-1?+(j===i+1):-a[n-1-j])),Bc=Array.from({length:n},(_,i)=>[+(i===n-1)]),Cc=[Array.from({length:n},(_,j)=>b[n-j]-a[n-1-j]*b[0])],D=b[0];
+ const Ao=T(Ac),Bo=T(Cc),Co=T(Bc);const g1=tfOf(Ac,Bc,Cc,D),g2=tfOf(Ao,Bo,Co,D);
+ $('c_out').innerHTML=`<div><b style="color:var(--r)">CCF</b> A = ${mat(Ac)} B = ${mat(Bc)} C = ${mat(Cc)}${D?` D = ${fmt(D)}`:''}</div><div><b style="color:var(--b)">OCF</b> A = ${mat(Ao)} B = ${mat(Bo)} C = ${mat(Co)}</div><div class="eq">Both give G(s) = (${polyS(g1.num)}) / (${polyS(g1.den)}) ${g2.num.every((v,i)=>Math.abs(v-g1.num[i])<1e-6)?'✓':''}</div>`;
+ const ev=roots(den),sl=Math.min(...ev.map(e=>Math.abs(e[0])).filter(v=>v>1e-6)),Tf=Math.min(40,isFinite(sl)?8/sl:15);
+ const r1=sim(Ac,Bc,Array(n).fill(0),()=>1,Tf,Tf/1200),r2=sim(Ao,Bo,Array(n).fill(0),()=>1,Tf,Tf/1200);const y=(r,C)=>r.xs.map((x,i)=>C[0].reduce((s,c,j)=>s+c*x[j],0)+D);
+ plot($('c_y'),{s:[{x:r1.ts,y:y(r1,Cc),c:'--r',w:4},{x:r2.ts,y:y(r2,Co),c:'--b',dash:1}],xl:'t (s)'});
+ const S=[];for(let i=0;i<n;i++){S.push({x:r1.ts,y:col(r1.xs,i),c:'--r',op:1-i*.28},{x:r2.ts,y:col(r2.xs,i),c:'--b',dash:1,op:1-i*.28})}plot($('c_x'),{s:S,xl:'t (s)'})
+ }catch(e){$('c_out').innerHTML='<span style="color:var(--r)">Enter a proper transfer function of order 1 to 3, e.g. numerator "1 3", denominator "1 3 2".</span>'}}
+['c_n','c_d'].forEach(id=>$(id).addEventListener('input',cUpd));document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const[x,y]=b.dataset.c.split('|');$('c_n').value=x;$('c_d').value=y;cUpd()});cUpd();
+// ---------- 4 TF & stability ----------
+function verdict(ev){const mr=Math.max(...ev.map(e=>e[0]));const rep=ev.some((e,i)=>Math.abs(e[0])<1e-7&&ev.some((f,j)=>j!==i&&Math.abs(f[0]-e[0])<1e-6&&Math.abs(f[1]-e[1])<1e-6));
+ return mr<-1e-7?['stable','--g']:mr>1e-7||rep?['unstable','--r']:['marginally stable','--a']}
+function tUpd(){try{const A=parseM($('t_a').value),B=parseM($('t_b').value),C=parseM($('t_c').value),D=+$('t_d').value||0,n=A.length;if(A[0].length!==n||n>3||B.length!==n||B[0].length!==1||C[0].length!==n||C.length!==1)throw'';
+ const{num,den}=tfOf(A,B,C,D),ev=roots(den),[vt,vc]=verdict(ev),{N}=fl(A);
+ $('t_out').innerHTML=`<div class="eq">det(sI − A) = ${polyS(den)}</div><div>adj(sI − A) = ${N.map((M,k)=>`${mat(M)}${n-1-k>1?`s<sup>${n-1-k}</sup>`:n-1-k===1?'s':''}`).join(' + ')}</div><div class="eq" style="font-size:17px"><b>G(s) = (${polyS(num)}) / (${polyS(den)})</b></div><span>eigenvalues of A: ${ev.map(cstr).join(', ')}</span><span class="tag" style="background:var(${vc})">${vt}</span>`;
+ const lim=Math.max(1.5,...ev.map(e=>Math.max(Math.abs(e[0]),Math.abs(e[1]))))*1.3;
+ plot($('t_p'),{s:[],eq:1,xr:[-lim,lim],yr:[-lim,lim],shade:[-lim,0],dots:ev.map(e=>({x:e[0],y:e[1],c:'--r',m:'x'})),xl:'σ',yl:'jω'});
+ const sl=Math.min(...ev.map(e=>Math.abs(e[0])).filter(v=>v>1e-6)),Tf=Math.min(30,isFinite(sl)&&ev.every(e=>e[0]<0)?8/sl:10);const r=sim(A,B,Array(n).fill(0),()=>1,Tf,Tf/1200);
+ plot($('t_s'),{s:[{x:r.ts,y:r.xs.map(x=>C[0].reduce((s,c,j)=>s+c*x[j],0)+D),c:'--b'}],xl:'t (s)'})
+ }catch(e){$('t_out').innerHTML='<span style="color:var(--r)">Check sizes: A is n×n (n ≤ 3), B is n×1, C is 1×n.</span>'}}
+['t_a','t_b','t_c','t_d'].forEach(id=>$(id).addEventListener('input',tUpd));document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const p=b.dataset.t.split('|');['t_a','t_b','t_c','t_d'].forEach((id,i)=>$(id).value=p[i]);tUpd()});tUpd();
+// ---------- 5 homogeneous ----------
+let hP=[],hPlay=false;const ring=()=>Array.from({length:8},(_,i)=>[2*Math.cos(i*Math.PI/4+.2),2*Math.sin(i*Math.PI/4+.2)]);hP=ring();
+function hA(){return[[val('h_a'),val('h_b')],[val('h_c'),val('h_d')]]}
+function hUpd(){const A=hA(),t=val('h_t'),ev=roots([1,-tr(A),A[0][0]*A[1][1]-A[0][1]*A[1][0]]),Ph=expm(A,t);const re=ev.map(e=>e[0]),cx=ev[0][1]!==0;
+ const kind=cx?(Math.abs(re[0])<1e-9?'centre':re[0]<0?'stable focus (spiral)':'unstable focus (spiral)'):(re[0]*re[1]<0?'saddle (unstable)':re.some(v=>Math.abs(v)<1e-9)?'line of equilibria':re[0]<0?'stable node':'unstable node');const [vt,vc]=verdict(ev);
+ $('h_out').innerHTML=`<span>λ = ${ev.map(cstr).join(', ')}</span><span class="tag" style="background:var(${vc})">${kind}</span><span>Φ(${fmt(t)}) = e<sup>A·${fmt(t)}</sup> = ${mat(Ph)}</span>`;
+ const lim=3.2,tr0=[],rays=[];hP.forEach(p=>{const r=sim(A,[[0],[0]],p,()=>0,6,.02);tr0.push(r)});
+ if(!cx)ev.forEach((e,i)=>{const l=e[0],[a,b]=A[0],[c,d]=A[1];let v=Math.abs(b)>1e-9?[b,l-a]:Math.abs(c)>1e-9?[l-d,c]:i===0?[1,0]:[0,1];rays.push({dx:v[0],dy:v[1],c:i?'--a':'--g'})});
+ const field=[];for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const x=i,y=j,u=A[0][0]*x+A[0][1]*y,v=A[1][0]*x+A[1][1]*y,m=Math.hypot(u,v)||1;field.push([x,y,u/m*11,v/m*11])}
+ const dots=hP.map(p=>{const x=[Ph[0][0]*p[0]+Ph[0][1]*p[1],Ph[1][0]*p[0]+Ph[1][1]*p[1]];return{x:x[0],y:x[1],c:'--r'}}).concat(hP.map(p=>({x:p[0],y:p[1],c:'--mute',r:3.5})));
+ plot($('h_ph'),{eq:1,xr:[-lim,lim],yr:[-lim,lim],field,rays,s:tr0.map(r=>({x:col(r.xs,0),y:col(r.xs,1),c:'--b',w:1.8})),dots,xl:'x₁',yl:'x₂'});
+ const last=tr0[tr0.length-1];if(last){const xs=last.xs;plot($('h_x'),{s:[{x:last.ts,y:col(xs,0),c:'--r'},{x:last.ts,y:col(xs,1),c:'--g'}],dots:[{x:t,y:Ph[0][0]*hP.at(-1)[0]+Ph[0][1]*hP.at(-1)[1],c:'--r'},{x:t,y:Ph[1][0]*hP.at(-1)[0]+Ph[1][1]*hP.at(-1)[1],c:'--g'}],yr:(()=>{const v=xs.flat().filter(z=>Math.abs(z)<50);const a=Math.min(...v,-.5),b=Math.max(...v,.5);return[a-.2,b+.2]})(),xr:[0,6],xl:'t (s)'})}}
+bindS(['h_a','h_b','h_c','h_d','h_t'],hUpd);document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const v=b.dataset.h.split(' ');['h_a','h_b','h_c','h_d'].forEach((id,i)=>$(id).value=v[i]);hUpd()});
+$('h_ph').addEventListener('click',e=>{const s=$('h_ph'),r=s.getBoundingClientRect();if(!s._inv)return;const p=s._inv(e.clientX-r.left,e.clientY-r.top);hP.push(p);if(hP.length>16)hP.shift();hUpd()});
+$('h_clr').onclick=()=>{hP=ring();hUpd()};$('h_play').onclick=()=>{hPlay=!hPlay;$('h_play').textContent=hPlay?'Stop':'Play t';if(hPlay){$('h_t').value=0;hTick()}};
+function hTick(){if(!hPlay)return;const el=$('h_t');let v=+el.value+.03;if(v>5){v=5;hPlay=false;$('h_play').textContent='Play t'}el.value=v;hUpd();setTimeout(()=>requestAnimationFrame(hTick),30)}
+hUpd();
+// ---------- 6 forced ----------
+function fUpd(){try{const A=parseM($('f_a').value),B=parseM($('f_b').value),C=parseM($('f_c').value),x0=parseM($('f_x').value)[0],n=A.length,K=val('f_k');if(A[0].length!==n||n>3||B.length!==n||C[0].length!==n||x0.length!==n)throw'';
+ const ty=$('f_u').value,u=ty==='step'?()=>K:ty==='ramp'?t=>K*t:ty==='sin'?t=>K*Math.sin(2*t):t=>t<.05?K/.05:0;const Tf=10,dt=.01;
+ const zi=sim(A,B,x0,()=>0,Tf,dt),zs=sim(A,B,Array(n).fill(0),u,Tf,dt),to=sim(A,B,x0,u,Tf,dt);const y=r=>r.xs.map(x=>C[0].reduce((s,c,j)=>s+c*x[j],0));const yi=y(zi),ys=y(zs),yt=y(to);
+ const err=Math.max(...yt.map((v,i)=>Math.abs(v-(yi[i]||0)-(ys[i]||0))));const ev=roots(fl(A).p);
+ $('f_out').innerHTML=`<span>λ = ${ev.map(cstr).join(', ')}</span><span>u(t) = ${ty==='step'?fmt(K):ty==='ramp'?fmt(K)+'t':ty==='sin'?fmt(K)+' sin 2t':'pulse of area '+fmt(K)}</span><span class="mute">max |total − (ZI + ZS)| = ${err.toExponential(1)}</span>`;
+ plot($('f_y'),{s:[{x:zi.ts,y:yi,c:'--a'},{x:zs.ts,y:ys,c:'--b'},{x:to.ts,y:yt,c:'--r',w:3.2}],xl:'t (s)',yl:'y'})
+ }catch(e){$('f_out').innerHTML='<span style="color:var(--r)">Check sizes: A n×n (n ≤ 3), B n×1, C 1×n, x(0) with n entries.</span>'}}
+['f_a','f_b','f_c','f_x','f_u','f_k'].forEach(id=>$(id).addEventListener('input',fUpd));fUpd();
+// ---------- 7 ctrb / obsv ----------
+function kUpd(){try{const A=parseM($('k_a').value),B=parseM($('k_b').value),C=parseM($('k_c').value),n=A.length;if(A[0].length!==n||n>3||B.length!==n||B[0].length!==1||C[0].length!==n||C.length!==1)throw'';
+ let Qc=[],v=B;for(let i=0;i<n;i++){Qc.push(v.map(r=>r[0]));v=mm(A,v)}Qc=T(Qc);let Qo=[],w=C;for(let i=0;i<n;i++){Qo.push(w[0]);w=mm(w,A)}const rc=rank(Qc),ro2=rank(Qo);const{num,den}=tfOf(A,B,C,0);
+ const zr=roots(num),pr=roots(den),canc=pr.filter(p=>zr.some(z=>Math.hypot(z[0]-p[0],z[1]-p[1])<1e-5));
+ const tg=(ok,a,b)=>`<span class="tag" style="background:var(${ok?'--g':'--r'})">${ok?a:b}</span>`;
+ $('k_out').innerHTML=`<span>Q<sub>c</sub> = ${mat(Qc)} rank ${rc}</span>${tg(rc===n,'controllable','not controllable')}<span>Q<sub>o</sub> = ${mat(Qo)} rank ${ro2}</span>${tg(ro2===n,'observable','not observable')}<div class="eq">G(s) = (${polyS(num)}) / (${polyS(den)})${canc.length?` — cancels at s = ${canc.map(cstr).join(', ')}, so the visible order is ${n-canc.length}, not ${n}`:''}</div>`;
+ const r=sim(A,B,Array(n).fill(0),()=>1,8,.01);plot($('k_u'),{s:Array.from({length:n},(_,i)=>({x:r.ts,y:col(r.xs,i),c:pal[i]})),xl:'t (s)'});
+ $('k_ul').innerHTML=Array.from({length:n},(_,i)=>`<span><i style="background:var(${pal[i]})"></i>x${'₁₂₃'[i]}</span>`).join('')+(rc<n?'<span>one direction never moves</span>':'');
+ const xa=Array(n).fill(0).map((_,i)=>i===0?1:0),nv=nullv(Qo),xb=nv?xa.map((v,i)=>v+nv[i]):xa.map((v,i)=>i===n-1?v+1:v);const z=()=>0,ra=sim(A,B,xa,z,8,.01),rb=sim(A,B,xb,z,8,.01),y=rr=>rr.xs.map(x=>C[0].reduce((s,c,j)=>s+c*x[j],0));
+ plot($('k_o'),{s:[{x:ra.ts,y:y(ra),c:'--b',w:4},{x:rb.ts,y:y(rb),c:'--r',dash:1}],xl:'t (s)'});
+ $('k_ol').innerHTML=`<span><i style="background:var(--b)"></i>x(0) = [${xa.map(fmt)}]</span><span><i style="background:var(--r)"></i>x(0) = [${xb.map(fmt)}]</span><span>${nv?'same output: the difference is invisible':'outputs differ: states can be told apart'}</span>`
+ }catch(e){$('k_out').innerHTML='<span style="color:var(--r)">Check sizes: A n×n (n ≤ 3), B n×1, C 1×n.</span>'}}
+['k_a','k_b','k_c'].forEach(id=>$(id).addEventListener('input',kUpd));document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const p=b.dataset.k.split('|');['k_a','k_b','k_c'].forEach((id,i)=>$(id).value=p[i]);kUpd()});kUpd();
+// ---------- quiz ----------
+const Q=[
+['Basics','For ẋ = [0 1; −2 −3]x, the eigenvalues of A are',['−1, −2','1, 2','−1, 2','−3, 0'],0,'det(sI − A) = s² + 3s + 2 = (s + 1)(s + 2), so λ = −1, −2.'],
+['Solution','The state transition matrix for A = [0 1; 0 0] is',['[1 t; 0 1]','[eᵗ 0; 0 eᵗ]','[1 0; t 1]','[0 1; 0 0]'],0,'A² = 0, so e^(At) = I + At = [1 t; 0 1].'],
+['Solution','If Φ(t) = [e⁻ᵗ 0; 0 e⁻²ᵗ], then A is',['[−1 0; 0 −2]','[1 0; 0 2]','[e⁻¹ 0; 0 e⁻²]','[0 −1; −2 0]'],0,'A = dΦ/dt at t = 0 = diag(−1, −2).'],
+['TF','A = [0 1; −6 −5], B = [0; 1], C = [1 0], D = 0. The transfer function is',['1/(s² + 5s + 6)','s/(s² + 5s + 6)','1/(s² + 6s + 5)','(s + 5)/(s² + 5s + 6)'],0,'This is controllable canonical form with a₁ = 5, a₀ = 6 and numerator b₀ = 1. Try it in section 4.'],
+['TF','A = [−2 1; 0 −3]. The sum of the closed-loop poles is',['−5','5','−6','6'],0,'The sum of the eigenvalues equals trace(A) = −2 + (−3) = −5.'],
+['Ctrb/Obsv','A = [−1 0; 0 −2], B = [1; 0]. The system is',['not controllable','controllable','controllable only if C ≠ 0','unstable'],0,'A is diagonal and B has a zero row, so x₂ is untouched by u. Q_c = [1 −1; 0 0] has rank 1.'],
+['Ctrb/Obsv','A = [0 1; −2 −3], B = [0; 1], C = [1 1]. The system is',['controllable but not observable','observable but not controllable','both','neither'],0,'CCF is always controllable. Q_o = [1 1; −2 −2] has rank 1. Equivalently, G(s) = (s+1)/((s+1)(s+2)) has a cancellation.'],
+['Modelling','Series RLC with R = 2 Ω, L = 1 H, C = 0.5 F, states v_C and i_L. The response is',['underdamped','overdamped','critically damped','undamped'],0,'det(sI − A) = s² + (R/L)s + 1/(LC) = s² + 2s + 2, so λ = −1 ± j1 and ζ = 0.707.'],
+['Modelling','The minimum number of state variables for G(s) = (s + 3)/(s³ + 2s² + 4s + 1) is',['3','1','2','4'],0,'There is no pole-zero cancellation, so the order equals the denominator degree, 3.'],
+['Solution','A = diag(−1, −2), x(0) = [1; 1], u = 0. Then x(t) is',['[e⁻ᵗ; e⁻²ᵗ]','[eᵗ; e²ᵗ]','[e⁻ᵗ; e⁻ᵗ]','[1 − e⁻ᵗ; 1 − e⁻²ᵗ]'],0,'For diagonal A each state decays on its own: xᵢ(t) = e^(λᵢt)xᵢ(0).'],
+['Basics','ẋ = [0 1; −4 0]x. The response is',['sustained oscillation at 2 rad/s','decaying oscillation','growing exponential','constant'],0,'s² + 4 = 0 gives λ = ±j2: a centre, so the system is marginally stable.'],
+];
+let qi=0,score=0,tried=0;const topics=['All topics',...new Set(Q.map(q=>q[0]))];$('q_f').innerHTML=topics.map(t=>`<option>${t}</option>`).join('');
+const shuf=(q,i)=>{const o=q[2].map((t,j)=>[t,j]);for(let k=o.length-1;k>0;k--){const r=(k*5+i*7+i*i+3)%(k+1);[o[k],o[r]]=[o[r],o[k]]}return o};
+function qList(){const f=$('q_f').value;return Q.filter(q=>f==='All topics'||q[0]===f)}
+function qShow(){const L=qList();qi=(qi+L.length)%L.length;const q=L[qi],o=shuf(q,Q.indexOf(q));$('q_sc').textContent=`Score ${score} / ${tried}`;
+ $('q_box').innerHTML=`<div class="mute" style="font-size:14px">${q[0]} · question ${qi+1} of ${L.length}</div><h3 style="margin-top:6px">${q[1]}</h3><div class="opts">${o.map(([t,j])=>`<button data-j="${j}">${t}</button>`).join('')}</div><div id="q_s"></div><div class="btns"><button id="q_sol">Show solution</button><button id="q_nx">Next</button></div>`;
+ let done=false;$('q_box').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{if(done)return;done=true;tried++;const ok=+b.dataset.j===q[3];if(ok)score++;b.classList.add(ok?'ok':'no');$('q_box').querySelector(`[data-j="${q[3]}"]`).classList.add('ok');$('q_sc').textContent=`Score ${score} / ${tried}`;$('q_s').innerHTML=`<div class="sol">${q[4]}</div>`});
+ $('q_sol').onclick=()=>{$('q_s').innerHTML=`<div class="sol">${q[4]}</div>`;$('q_box').querySelector(`[data-j="${q[3]}"]`).classList.add('ok')};$('q_nx').onclick=()=>{qi++;qShow()}}
+$('q_f').onchange=()=>{qi=0;qShow()};qShow();
+new MutationObserver(()=>figs.forEach(draw)).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{figs.forEach(draw);mDraw()});
+}
+</script>
+</body></html>
